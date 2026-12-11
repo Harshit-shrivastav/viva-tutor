@@ -230,7 +230,15 @@ def llm_questions(material: Material, topic_id: int, count: int, lang: str = "en
         if not isinstance(item, dict):
             continue
         prompt_text = str(item.get("prompt", "")).strip()
-        ref_ids = [int(r) for r in item.get("ref_ids", []) if isinstance(r, (int, float)) and int(r) in ids]
+        raw_refs = item.get("ref_ids", []) if isinstance(item.get("ref_ids"), list) else [item.get("ref_ids")]
+        ref_ids = []
+        for value in raw_refs:
+            try:
+                number = int(str(value).strip())
+            except Exception:
+                continue
+            if number in ids:
+                ref_ids.append(number)
         kind = str(item.get("kind", "explain")).strip().lower()
         terms = [str(t).strip() for t in item.get("terms", []) if str(t).strip()][:4]
         if len(prompt_text) < 12 or not ref_ids or kind not in KINDS:

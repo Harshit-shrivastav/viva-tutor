@@ -43,7 +43,7 @@ def api_key():
         return None
 
 
-def _request(url: str, payload=None, timeout: int = 30):
+def _request(url: str, payload=None, timeout: int = 15):
     data = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(url, data=data, method="GET" if data is None else "POST")
     if data is not None:
@@ -67,10 +67,11 @@ def _discover(key: str):
     return _pick(names)
 
 
-def _pick(names):
+def _pick(names, ignore_cooldown: bool = False):
     now = time.time()
-    live = [n for n in names
-            if n not in _state["dead"] and _state["cooldown"].get(n, 0) < now]
+    live = [n for n in names if n not in _state["dead"]]
+    if not ignore_cooldown:
+        live = [n for n in live if _state["cooldown"].get(n, 0) < now]
     for wanted in PREFERRED:
         if wanted in live:
             return wanted
@@ -135,9 +136,12 @@ def generate(prompt: str, system: str = "", json_mode: bool = False, temperature
                 _state["last_error"] = f"http {exc.code}"
                 return None
             if exc.code in (500, 502, 503, 504):
-                _state["cooldown"][model] = time.time() + 300
+                _state["cooldown"][model] = time.time() + 90
                 _state["last_error"] = f"{model} busy ({exc.code})"
                 model = _pick(_state["available"])
+                if not model and attempt == 0:
+                    time.sleep(1.2)
+                    model = _pick(_state["available"], ignore_cooldown=True)
                 _state["model"] = model
                 if not model:
                     return None
@@ -159,6 +163,8 @@ def generate(prompt: str, system: str = "", json_mode: bool = False, temperature
             return None
         except Exception as exc:
             _state["last_error"] = str(exc)[:200]
+            if "timed out" in str(exc).lower() or "timeout" in str(exc).lower():
+                return None
             if attempt == 0:
                 time.sleep(0.8)
                 continue
