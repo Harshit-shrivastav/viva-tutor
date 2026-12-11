@@ -1,0 +1,292 @@
+"""Viva: turn your own notes into a tutor that checks real understanding."""
+from __future__ import annotations
+
+import os
+import time
+
+import numpy as np
+import streamlit as st
+
+from viva import embed, ingest, llm, tutor
+from viva.questions import KINDS
+
+SAMPLE_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample", "photosynthesis-notes.txt")
+SAMPLE_PDF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample", "photosynthesis-notes.pdf")
+
+KIND_LABEL = {
+    "explain": "Explain in your own words",
+    "why": "Reasoning",
+    "whatif": "What if",
+    "short": "Definition",
+    "spot": "Spot the mistake",
+    "compare": "Connect two ideas",
+}
+
+st.set_page_config(page_title="Viva", page_icon="📖", layout="wide")
+
+
+@st.cache_resource(show_spinner=False)
+def get_embedder():
+    return embed.Embedder()
+
+
+def _model_badge() -> str:
+    state = llm.status()
+    if state["on"]:
+        return f"Model layer on ({state['model']})"
+    return "Model layer off, running on local embeddings only"
+
+
+def _build(kind: str, payload, lang: str):
+    embedder = get_embedder()
+    started = time.time()
+    if kind == "sample":
+        if os.path.exists(SAMPLE_PDF):
+            pages, title = ingest.extract_pdf(open(SAMPLE_PDF, "rb").read())
+            source = "sample/photosynthesis-notes.pdf"
+        else:
+            pages, title = [open(SAMPLE_TEXT).read()], "Photosynthesis notes"
+            source = "sample/photosynthesis-notes.txt"
+    elif kind == "pdf":
+        pages, title = ingest.extract_pdf(payload)
+        source = "uploaded PDF"
+    elif kind == "url":
+        pages, title = [ingest.extract_url(payload)], payload
+        source = payload
+    else:
+        pages, title = [payload], "Pasted notes"
+        source = "pasted text"
+    material = ingest.build_material(pages, embedder, title=title, source=source)
+    if not material.sentences:
+        return None
+    material.lang = ingest.detect_language(" ".join(s.text for s in material.sentences[:60]))
+    session = tutor.Tutor(material, embedder, lang=lang)
+    st.session_state["tutor"] = session
+    st.session_state["built_in"] = round(time.time() - started, 1)
+    st.session_state["current_q"] = None
+    st.session_state["last_grade"] = None
+    st.session_state["ask_result"] = None
+    return session
+
+
+def _reset():
+    for key in ("tutor", "current_q", "last_grade", "ask_result", "built_in"):
+        st.session_state.pop(key, None)
+
+
+def sidebar():
+    with st.sidebar:
+        st.markdown("## 📖 Viva")
+        st.caption("A tutor built only on your material.")
+        choice = st.radio("Where is your material?", ["Sample notes", "Upload a PDF", "Paste text", "Web page"],
+                          label_visibility="collapsed")
+        payload = None
+        kind = "sample"
+        if choice == "Upload a PDF":
+            kind = "pdf"
+            upload = st.file_uploader("A PDF, up to 20 pages is plenty", type=["pdf"])
+            payload = upload.getvalue() if upload else None
+        elif choice == "Paste text":
+            kind = "text"
+            payload = st.text_area("Paste your notes", height=180, placeholder="Paste a chapter, a lecture summary, anything you are studying.")
+        elif choice == "Web page":
+            kind = "url"
+            payload = st.text_input("Page URL", placeholder="https://")
+
+        lang_label = st.selectbox("Questions and feedback in", ["English", "हिंदी (Hindi)"])
+        lang = "hi" if lang_label.startswith("हिं") else "en"
+        if st.button("Build my tutor", type="primary", use_container_width=True):
+            if payload:
+                with st.spinner("Reading your material and finding topics..."):
+                    session = _build(kind, payload, lang)
+                if session is None:
+                    st.error("I could not read any text from that. Try a text-based PDF or paste the text.")
+            elif kind == "sample":
+                with st.spinner("Reading the sample notes..."):
+                    _build("sample", None, lang)
+            else:
+                st.warning("Add your material first.")
+        if st.session_state.get("tutor"):
+            if st.button("Delete my material", use_container_width=True):
+                _reset()
+                st.rerun()
+        st.divider()
+        st.caption(_model_badge())
+        if lang == "hi" and not llm.status()["on"]:
+            st.caption("Hindi questions are template-built while the model layer is off, so key terms stay in the material's language.")
+        st.caption("Nothing you upload is written to disk, and it leaves with your session.")
+
+
+def landing():
+    st.title("Turn your notes into a tutor that checks real understanding")
+    st.markdown(
+        "Re-reading feels like learning. Being asked questions is what actually makes it stick. "
+        "Viva reads your own PDF or notes, finds the topics in it, asks you questions that need an explanation "
+        "rather than a keyword, marks your answer against the exact passage, and keeps coming back to the "
+        "topics you are weak at."
+    )
+    col1, col2, col3 = st.columns(3)
+    col1.markdown("**1. Add your material**\n\nA PDF, pasted notes or a web page.")
+    col2.markdown("**2. Answer questions**\n\nExplain, reason, spot the mistake, say what would happen if.")
+    col3.markdown("**3. See what you missed**\n\nA score, the missing points, and the page it came from.")
+    st.info("Start with **Sample notes** in the sidebar to see it work on photosynthesis notes, or upload your own PDF.")
+    with st.expander("How it works, and what it will not do"):
+        st.markdown(
+            "- Every question is generated from passages in your material and carries the passage it came from.\n"
+            "- Marking compares your answer with the relevant passages and the key terms they contain; the model "
+            "layer, when it is on, only ever sees those passages.\n"
+            "- If you ask something your material does not cover, it says so instead of answering from general knowledge.\n"
+            "- The outlier here is honesty over fluency: a wrong answer gets the passage that shows the right one."
+        )
+
+
+def topic_chips(session):
+    material = session.material
+    cols = st.columns(min(4, max(1, len(material.topics))))
+    for index, topic in enumerate(material.topics[:8]):
+        cols[index % len(cols)].markdown(f"**{topic.title}**  \n<span style='color:#888'>page {topic.page} · {len(topic.sentence_ids)} passages</span>",
+                                         unsafe_allow_html=True)
+
+
+def render_question(session, key_prefix: str = "main"):
+    question = st.session_state.get("current_q")
+    if question is None:
+        question = session.next_question()
+        st.session_state["current_q"] = question
+        st.session_state["last_grade"] = None
+    if question is None:
+        st.warning("No questions could be built from this material yet.")
+        return
+    topic = session.material.topic(question.topic_id)
+    st.markdown(f"<span style='background:#eef2ff;color:#3730a3;padding:2px 8px;border-radius:10px;font-size:0.8rem'>"
+                f"{KIND_LABEL.get(question.kind, question.kind)}</span> "
+                f"<span style='color:#888;font-size:0.85rem'>{topic.title} · page {topic.page} · "
+                f"{'model' if question.source == 'model' else 'template'} question</span>", unsafe_allow_html=True)
+    st.markdown(f"### {question.prompt}")
+    answer = st.text_area("Your answer", key=f"{key_prefix}-answer-{question.id}", height=130,
+                          placeholder="Write it in your own words, a couple of sentences is enough.")
+    col1, col2 = st.columns([1, 4])
+    if col1.button("Mark my answer", type="primary", key=f"{key_prefix}-mark-{question.id}"):
+        with st.spinner("Marking against your material..."):
+            grade = session.submit(question, answer)
+        st.session_state["last_grade"] = grade
+    if col2.button("Next question", key=f"{key_prefix}-next-{question.id}"):
+        st.session_state["current_q"] = None
+        st.session_state["last_grade"] = None
+        st.rerun()
+
+    grade = st.session_state.get("last_grade")
+    if grade:
+        colour = "#16a34a" if grade.score >= 70 else ("#d97706" if grade.score >= 40 else "#dc2626")
+        st.markdown(f"<div style='border-left:5px solid {colour};padding:8px 14px;background:#fafafa'>"
+                    f"<span style='font-size:1.6rem;font-weight:700;color:{colour}'>{grade.score}</span>"
+                    f"<span style='color:#555'> / 100 · {grade.verdict}</span><br>"
+                    f"<span style='color:#333'>{grade.feedback}</span></div>", unsafe_allow_html=True)
+        if grade.right:
+            st.markdown("**You covered:** " + ", ".join(grade.right))
+        if grade.missing:
+            st.markdown("**Still missing:** " + ", ".join(grade.missing))
+        with st.expander(f"Where this comes from: page {grade.page}", expanded=True):
+            st.markdown(f"> {grade.quote}")
+        st.caption(f"Marked with {'the model layer' if grade.source == 'model' else 'local embeddings'}.")
+
+
+def practice_page(session):
+    left, right = st.columns([2, 1])
+    with left:
+        render_question(session)
+    with right:
+        attempts = session.attempts
+        if attempts:
+            scores = [a.score for a in attempts]
+            st.metric("Answered", len(scores))
+            st.metric("Average score", round(float(np.mean(scores)), 1))
+            st.metric("Best", max(scores))
+        else:
+            st.info("Your score appears here after your first answer.")
+        weak = [row for row in session.weakness() if row["attempts"]][:3]
+        if weak:
+            st.markdown("**Weakest right now**")
+            for row in weak:
+                st.markdown(f"- {row['topic']} ({row['average']}/100)")
+
+
+def weak_page(session):
+    st.subheader("Weak topics")
+    rows = session.weakness()
+    chart_rows = [{"topic": row["topic"], "weakness": row["weakness"]} for row in rows]
+    st.bar_chart(chart_rows, x="topic", y="weakness", height=280)
+    st.caption("Weakness is 100 minus your weighted average score on that topic, with recent answers counting more. "
+               "Topics you have not tried sit at 50.")
+    for row in rows:
+        if row["attempts"]:
+            st.markdown(f"- **{row['topic']}** · {row['attempts']} answered · average {row['average']}/100 · page {row['page']}")
+        else:
+            st.markdown(f"- {row['topic']} · not tried yet · page {row['page']}")
+    if st.button("Practise my weak topics", type="primary"):
+        for row in rows[:3]:
+            session.queue_topic(row["topic_id"], count=2)
+        st.session_state["current_q"] = None
+        st.session_state["last_grade"] = None
+        st.session_state["page"] = "Practice"
+        st.rerun()
+
+
+def ask_page(session):
+    st.subheader("Ask your material")
+    query = st.text_input("A question about your material", placeholder="Why does the rate level off in bright light?")
+    if st.button("Ask", type="primary") and query:
+        with st.spinner("Looking through your material..."):
+            st.session_state["ask_result"] = session.ask(query)
+    result = st.session_state.get("ask_result")
+    if result:
+        if result.answered:
+            st.success(result.text)
+            with st.expander(f"Source: page {result.page}", expanded=True):
+                st.markdown(f"> {result.quote}")
+        else:
+            st.warning(result.text)
+            with st.expander("Closest passage in your material", expanded=True):
+                st.markdown(f"> {result.quote}  \n\nPage {result.page} · topic: {result.nearest_topic}")
+        st.caption(f"Answered from {'the model layer over your passages' if result.source == 'model' else 'your passages directly'}.")
+
+
+def sources_page(session):
+    st.subheader("What Viva read")
+    material = session.material
+    st.caption(f"{len(material.topics)} topics, {len(material.sentences)} passages, source: {material.source}")
+    for topic in material.topics:
+        with st.expander(f"{topic.title} · page {topic.page} · {len(topic.sentence_ids)} passages"):
+            for sid in topic.sentence_ids[:12]:
+                st.markdown(f"- {material.sentence(sid).text}")
+    if st.button("Delete my material"):
+        _reset()
+        st.rerun()
+
+
+def main():
+    sidebar()
+    session = st.session_state.get("tutor")
+    if not session:
+        landing()
+        return
+    material = session.material
+    st.markdown(f"### {material.title}")
+    st.caption(f"{len(material.topics)} topics · {len(material.sentences)} passages · built in "
+               f"{st.session_state.get('built_in', 0)}s · source: {material.source}")
+    topic_chips(session)
+    st.divider()
+    page = st.radio("View", ["Practice", "Weak topics", "Ask your material", "Sources"],
+                    horizontal=True, key="page", label_visibility="collapsed")
+    if page == "Practice":
+        practice_page(session)
+    elif page == "Weak topics":
+        weak_page(session)
+    elif page == "Ask your material":
+        ask_page(session)
+    else:
+        sources_page(session)
+
+
+if __name__ == "__main__":
+    main()

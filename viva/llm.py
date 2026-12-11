@@ -15,14 +15,19 @@ import urllib.request
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 PREFERRED = [
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-flash-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
     "gemini-2.5-flash",
     "gemini-2.0-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash-lite",
 ]
 
-_state = {"model": None, "blocked_until": 0.0, "last_error": "", "calls": 0}
+_state = {"model": None, "blocked_until": 0.0, "last_error": "", "calls": 0,
+          "available": [], "dead": set(), "cooldown": {}}
 _cache: dict = {}
 
 
@@ -58,10 +63,18 @@ def _discover(key: str):
         methods = model.get("supportedGenerationMethods", [])
         if "generateContent" in methods:
             names.append(model.get("name", "").split("/")[-1])
+    _state["available"] = names
+    return _pick(names)
+
+
+def _pick(names):
+    now = time.time()
+    live = [n for n in names
+            if n not in _state["dead"] and _state["cooldown"].get(n, 0) < now]
     for wanted in PREFERRED:
-        if wanted in names:
+        if wanted in live:
             return wanted
-    return names[0] if names else None
+    return live[0] if live else None
 
 
 def available() -> bool:
@@ -78,7 +91,9 @@ def status() -> dict:
         return {"on": False, "model": "", "reason": "no key configured"}
     if time.time() < _state["blocked_until"]:
         return {"on": False, "model": _state["model"] or "", "reason": _state["last_error"] or "quota"}
-    model = _state["model"] or _discover(key)
+    if not _state["available"]:
+        _discover(key)
+    model = _pick(_state["available"]) or _state["model"]
     _state["model"] = model
     if not model:
         return {"on": False, "model": "", "reason": _state["last_error"] or "no model"}
@@ -86,11 +101,13 @@ def status() -> dict:
 
 
 def generate(prompt: str, system: str = "", json_mode: bool = False, temperature: float = 0.4,
-             max_tokens: int = 1200) -> str | None:
+             max_tokens: int = 2400) -> str | None:
     key = api_key()
     if not key or time.time() < _state["blocked_until"]:
         return None
-    model = _state["model"] or _discover(key)
+    if not _state["available"]:
+        _discover(key)
+    model = _pick(_state["available"]) or _state["model"]
     _state["model"] = model
     if not model:
         return None
@@ -117,6 +134,24 @@ def generate(prompt: str, system: str = "", json_mode: bool = False, temperature
                 _state["blocked_until"] = time.time() + 120
                 _state["last_error"] = f"http {exc.code}"
                 return None
+            if exc.code in (500, 502, 503, 504):
+                _state["cooldown"][model] = time.time() + 300
+                _state["last_error"] = f"{model} busy ({exc.code})"
+                model = _pick(_state["available"])
+                _state["model"] = model
+                if not model:
+                    return None
+                url = f"{API_BASE}/models/{model}:generateContent?key={key}"
+                continue
+            if exc.code == 404 and "no longer available" in body:
+                _state["dead"].add(model)
+                _state["last_error"] = f"{model} retired"
+                model = _pick(_state["available"])
+                _state["model"] = model
+                if not model:
+                    return None
+                url = f"{API_BASE}/models/{model}:generateContent?key={key}"
+                continue
             _state["last_error"] = f"http {exc.code} {body}"
             if attempt == 0:
                 time.sleep(0.8)
@@ -129,11 +164,20 @@ def generate(prompt: str, system: str = "", json_mode: bool = False, temperature
                 continue
             return None
         try:
-            parts = data["candidates"][0]["content"]["parts"]
-            return "".join(p.get("text", "") for p in parts).strip()
+            candidate = data["candidates"][0]
+            parts = candidate["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts).strip()
         except Exception:
             _state["last_error"] = "empty candidate"
             return None
+        if text:
+            return text
+        reason = candidate.get("finishReason", "")
+        _state["last_error"] = f"empty text ({reason})"
+        if reason == "MAX_TOKENS" and attempt == 0:
+            payload["generationConfig"]["maxOutputTokens"] = max_tokens * 3
+            continue
+        return None
     return None
 
 
