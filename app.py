@@ -182,6 +182,11 @@ def render_question(session, key_prefix: str = "main"):
                 f"{KIND_LABEL.get(question.kind, question.kind)}</span> "
                 f"<span style='color:#888;font-size:0.85rem'>{topic.title} · page {topic.page} · "
                 f"{'model' if question.source == 'model' else 'template'} question</span>", unsafe_allow_html=True)
+    level = session.level(question.topic_id)
+    if level != "normal":
+        note = ("harder questions here, you are scoring well" if level == "hard"
+                else "easier questions here while you rebuild this topic")
+        st.caption(f"Difficulty: {note}.")
     st.markdown(f"### {question.prompt}")
     clip = clip_for(topic.title)
     if clip:
@@ -243,12 +248,24 @@ def weak_page(session):
     st.caption("Weakness is 100 minus your weighted average score on that topic, with recent answers counting more. "
                "Topics you have not tried sit at 50.")
     for row in rows:
+        due = "due now" if row["due_now"] else f"back in {row['due_in_hours']:.0f}h"
         if row["attempts"]:
-            st.markdown(f"- **{row['topic']}** · {row['attempts']} answered · average {row['average']}/100 · page {row['page']}")
+            st.markdown(f"- **{row['topic']}** · {row['attempts']} answered · average {row['average']}/100 · "
+                        f"{due} · page {row['page']}")
         else:
             st.markdown(f"- {row['topic']} · not tried yet · page {row['page']}")
-    if st.button("Practise my weak topics", type="primary"):
+    st.caption("Spaced repetition: a topic you score well on comes back in three days, a middling one tomorrow, "
+               "a weak one in twenty minutes. Scheduling lasts for this session.")
+    col_a, col_b = st.columns(2)
+    if col_a.button("Practise my weak topics", type="primary"):
         for row in rows[:3]:
+            session.queue_topic(row["topic_id"], count=2)
+        st.session_state["current_q"] = None
+        st.session_state["last_grade"] = None
+        st.session_state["page"] = "Practice"
+        st.rerun()
+    if col_b.button("Practise what is due"):
+        for row in [r for r in rows if r["due_now"]][:3]:
             session.queue_topic(row["topic_id"], count=2)
         st.session_state["current_q"] = None
         st.session_state["last_grade"] = None

@@ -122,3 +122,36 @@ def test_pdf_roundtrip_keeps_pages():
     material = ingest.build_material(pages, embedder)
     assert len(material.sentences) > 10
     assert material.topics[-1].page >= material.topics[0].page
+
+
+def test_difficulty_adapts_to_scores():
+    _, material, session = build()
+    question = session.next_question()
+    assert session.level(question.topic_id) == "normal"
+    for _ in range(3):
+        session.submit(question, "photosynthesis light energy sugar chloroplast thylakoid stroma")
+    assert session.level(question.topic_id) == "hard"
+    other = tutor.Tutor(material, session.embedder)
+    q2 = other.next_question()
+    for _ in range(2):
+        other.submit(q2, "no idea")
+    assert other.level(q2.topic_id) == "easy"
+
+
+def test_spaced_repetition_schedule():
+    _, material, session = build()
+    question = session.next_question()
+    assert session.due_now(question.topic_id) is True
+    session.submit(question, "photosynthesis light energy sugar chloroplast thylakoid stroma")
+    assert session.due_now(question.topic_id) is False
+    assert session.due_at(question.topic_id) > 0
+
+
+def test_due_flags_and_weak_first_order():
+    _, material, session = build()
+    question = session.next_question()
+    session.submit(question, "no idea at all")
+    rows = session.weakness()
+    assert rows[0]["topic_id"] == question.topic_id
+    assert rows[0]["due_now"] is False
+    assert any(row["due_now"] for row in rows)

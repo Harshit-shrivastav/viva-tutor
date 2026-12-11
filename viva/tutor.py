@@ -12,12 +12,18 @@ from .terms import TermIndex
 from .schema import AskResult, Grade, Material, Question
 
 
+HARD_KINDS = {"why", "whatif", "spot", "compare"}
+EASY_KINDS = {"short", "explain"}
+REVIEW_STEPS = ((0.85, 3 * 24 * 3600), (0.7, 24 * 3600), (0.5, 4 * 3600), (0.0, 20 * 60))
+
+
 @dataclass
 class Attempt:
     question_id: str
     topic_id: int
     score: int
     at: float
+    kind: str = ""
 
 
 @dataclass
@@ -54,6 +60,31 @@ class Tutor:
         self.queue.clear()
         self.used_terms.clear()
 
+    def level(self, topic_id: int) -> str:
+        """Where the learner is on this topic: harder, normal or easier questions."""
+        recent = [a.score for a in self.attempts if a.topic_id == topic_id][-3:]
+        if not recent:
+            return "normal"
+        average = sum(recent) / len(recent)
+        if average >= 80:
+            return "hard"
+        if average <= 45:
+            return "easy"
+        return "normal"
+
+    def _pick(self, topic_id: int) -> Question | None:
+        bank = self.questions_for(topic_id)
+        level = self.level(topic_id)
+        wanted = HARD_KINDS if level == "hard" else EASY_KINDS if level == "easy" else None
+        unseen = [q for q in bank if q.id not in self.asked]
+        if wanted:
+            matching = [q for q in unseen if q.kind in wanted]
+            if matching:
+                return matching[0]
+        if unseen:
+            return unseen[0]
+        return None
+
     def next_question(self, prefer_weak: bool = False) -> Question | None:
         while self.queue:
             question = self.queue.pop(0)
@@ -62,10 +93,10 @@ class Tutor:
                 return question
         order = self.topic_order(prefer_weak)
         for topic_id in order:
-            for question in self.questions_for(topic_id):
-                if question.id not in self.asked:
-                    self.asked.add(question.id)
-                    return question
+            question = self._pick(topic_id)
+            if question:
+                self.asked.add(question.id)
+                return question
         self.asked.clear()
         for topic_id in order:
             bank = self.questions_for(topic_id)
@@ -85,8 +116,26 @@ class Tutor:
         grade = marking.mark(question, answer, self.material, self.emb, self.embedder, self.lang,
                              index=self.index)
         self.attempts.append(Attempt(question_id=question.id, topic_id=question.topic_id, score=grade.score,
-                                     at=time.time()))
+                                     at=time.time(), kind=question.kind))
         return grade
+
+    def due_at(self, topic_id: int) -> float:
+        """When this topic should come back, on a simple spaced schedule."""
+        attempts = [a for a in self.attempts if a.topic_id == topic_id]
+        if not attempts:
+            return 0.0
+        last = attempts[-1]
+        for threshold, seconds in REVIEW_STEPS:
+            if last.score / 100 >= threshold:
+                return last.at + seconds
+        return last.at + REVIEW_STEPS[-1][1]
+
+    def due_now(self, topic_id: int, now: float | None = None) -> bool:
+        now = time.time() if now is None else now
+        attempts = [a for a in self.attempts if a.topic_id == topic_id]
+        if not attempts:
+            return True
+        return self.due_at(topic_id) <= now
 
     def topic_scores(self) -> Dict[int, List[int]]:
         scores: Dict[int, List[int]] = {}
@@ -105,6 +154,7 @@ class Tutor:
                 weakness = 100 - average
             else:
                 weakness = 50.0
+            due_in = self.due_at(topic.id) - time.time() if values else 0.0
             rows.append({
                 "topic_id": topic.id,
                 "topic": topic.title,
@@ -112,6 +162,9 @@ class Tutor:
                 "attempts": len(values),
                 "average": round(float(np.mean(values)), 1) if values else None,
                 "weakness": round(float(weakness), 1),
+                "due_now": self.due_now(topic.id),
+                "due_in_hours": round(max(0.0, due_in) / 3600, 1),
+                "level": self.level(topic.id),
             })
         rows.sort(key=lambda row: (-row["weakness"], row["topic_id"]))
         return rows
