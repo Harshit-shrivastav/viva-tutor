@@ -13,7 +13,8 @@ import numpy as np
 
 from .schema import Material, Sentence, Topic
 
-MAX_SENTENCES = 1400
+MAX_SENTENCES = 700
+MAX_TOPICS = 12
 MIN_SENTENCE_CHARS = 24
 
 _NUMBERED = re.compile(r"^\s*(\d+(\.\d+)*)[.)]?\s+\S")
@@ -44,8 +45,22 @@ def _layout_columns(page_text: str) -> str:
     if len(centers) < 0.6 * len(lines):
         return page_text
     cut = int(np.median(centers))
-    left = [ln[:cut].rstrip() for ln in lines if ln[:cut].strip()]
-    right = [ln[cut:].strip() for ln in lines if ln[cut:].strip()]
+    left, right = [], []
+    for line in lines:
+        best = None
+        for match in re.finditer(r" {2,}", line):
+            if abs((match.start() + match.end()) / 2 - cut) <= 0.12 * width:
+                best = match
+                break
+        if best is None:
+            left.append(line.strip())
+            continue
+        head, tail = line[:best.start()].strip(), line[best.end():].strip()
+        if head and tail:
+            left.append(head)
+            right.append(tail)
+        elif head:
+            left.append(head)
     return "\n".join(left + right)
 
 
@@ -126,9 +141,31 @@ def extract_url(url: str) -> str:
     return "".join(parser.parts)
 
 
-def _is_heading(line: str) -> bool:
+FRONT_MATTER = ("university", "institute", "research", "inc.", "ltd", "department", "laboratory",
+                "abstract", "keywords", "copyright", "permission", "license", "licence", "arxiv",
+                "preprint", "correspondence", "equal contribution")
+
+
+def _is_front_matter(line: str) -> bool:
+    low = line.lower()
+    if "@" in line or "http" in low or "doi" in low:
+        return True
+    return any(word in low for word in FRONT_MATTER)
+
+
+def _is_heading(line: str, after_blank: bool = True) -> bool:
     line = line.strip()
     if not line or len(line) > 90:
+        return False
+    if _is_front_matter(line):
+        return False
+    if re.search(r"[=∗‡†→←|]", line):
+        return False
+    letters = len(re.findall(r"[A-Za-z\u0900-\u097F]", line))
+    digits = len(re.findall(r"\d", line))
+    if letters < 3 or digits > 0.2 * max(len(line), 1):
+        return False
+    if "(" in line and line.endswith(")"):
         return False
     if _PAGE_NOISE.match(line):
         return False
@@ -141,7 +178,8 @@ def _is_heading(line: str) -> bool:
         return True
     if _ALLCAPS.match(line):
         return True
-    if len(words) <= 9 and line[0].isupper() and not re.search(r"\b(is|are|was|were|can|will|of the)\b", line):
+    if (after_blank and len(words) <= 9 and line[0].isupper()
+            and not re.search(r"\b(is|are|was|were|can|will|of the|we|our)\b", line)):
         return True
     return False
 
@@ -161,27 +199,38 @@ def _sections_from_pages(pages):
     sections = []
     current = {"title": "", "page": 1, "lines": []}
     for page_index, page in enumerate(pages, start=1):
+        after_blank = True
         for raw in page.splitlines():
             line = raw.strip()
             if not line:
+                after_blank = True
                 continue
-            if _is_heading(line):
+            if _is_heading(line, after_blank):
                 if current["lines"]:
                     sections.append(current)
                 current = {"title": line, "page": page_index, "lines": []}
             else:
                 current["lines"].append(line)
+            after_blank = False
     if current["lines"]:
         sections.append(current)
     merged = []
     for section in sections:
         body = " ".join(section["lines"])
-        if len(body.split()) < 25 and merged:
+        if len(body.split()) < 60 and merged:
             merged[-1]["lines"].extend(section["lines"])
         else:
             merged.append(section)
     if not merged:
         merged = [{"title": "Your material", "page": 1, "lines": " ".join(pages).split("\n")}]
+    while len(merged) > MAX_TOPICS:
+        smallest = min(range(len(merged)), key=lambda i: len(" ".join(merged[i]["lines"]).split()))
+        if smallest + 1 < len(merged):
+            merged[smallest + 1]["lines"] = merged[smallest]["lines"] + merged[smallest + 1]["lines"]
+            merged[smallest + 1]["page"] = merged[smallest]["page"]
+        else:
+            merged[smallest - 1]["lines"].extend(merged[smallest]["lines"])
+        merged.pop(smallest)
     return merged
 
 
@@ -245,8 +294,13 @@ def build_material(pages, embedder, title: str = "", source: str = "", lang: str
     raw_sections = _sections_from_pages(pages)
     sentences = []
     topics = []
-    for section in raw_sections:
-        text = " ".join(section["lines"])
+    for section_index, section in enumerate(raw_sections):
+        lines = section["lines"]
+        if section_index == 0:
+            kept = [ln for ln in lines if not _is_front_matter(ln)]
+            if len(" ".join(kept).split()) >= 25:
+                lines = kept
+        text = " ".join(lines)
         topic_id = len(topics)
         ids = []
         for sentence_text in _split_sentences(text):
@@ -259,6 +313,10 @@ def build_material(pages, embedder, title: str = "", source: str = "", lang: str
             topics.pop() if topics and topics[-1].sentence_ids == [] else None
             continue
         clean_title = re.sub(r"^\s*\d+(\.\d+)*[.)]?\s+", "", section["title"] or "").strip()
+        letters = len(re.findall(r"[A-Za-z\u0900-\u097F]", clean_title))
+        digits = len(re.findall(r"\d", clean_title))
+        if letters < 3 or digits > 0.2 * max(len(clean_title), 1):
+            clean_title = _title_from_text(text)
         topics.append(Topic(id=topic_id, title=clean_title or f"Topic {topic_id + 1}",
                             page=section["page"], sentence_ids=ids))
     if not sentences:
