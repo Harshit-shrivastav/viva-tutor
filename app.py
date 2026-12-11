@@ -175,7 +175,8 @@ def render_question(session, key_prefix: str = "main"):
         st.session_state["current_q"] = question
         st.session_state["last_grade"] = None
     if question is None:
-        st.warning("No questions could be built from this material yet.")
+        st.warning("This material is too short or too plain to build questions from. "
+                   "Add a page or two, or use Ask your material instead.")
         return
     topic = session.material.topic(question.topic_id)
     st.markdown(f"<span style='background:#eef2ff;color:#3730a3;padding:2px 8px;border-radius:10px;font-size:0.8rem'>"
@@ -334,6 +335,8 @@ def main():
         landing()
         return
     material = session.material
+    if len(material.sentences) < 6:
+        st.info("This material is short, so the questions will be limited. A few pages gives much better results.")
     st.markdown(f"### {material.title}")
     st.caption(f"{len(material.topics)} topics · {len(material.sentences)} passages · built in "
                f"{st.session_state.get('built_in', 0)}s · source: {material.source}")

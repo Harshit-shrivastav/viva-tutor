@@ -155,3 +155,22 @@ def test_due_flags_and_weak_first_order():
     assert rows[0]["topic_id"] == question.topic_id
     assert rows[0]["due_now"] is False
     assert any(row["due_now"] for row in rows)
+
+
+def test_empty_and_tiny_material_do_not_raise():
+    embedder = Embedder()
+    for pages in ([""], ["   \n\n  "], ["1 2 3 4 5"], ["Model A B C D"]):
+        material = ingest.build_material(pages, embedder)
+        session = tutor.Tutor(material, embedder)
+        assert session.next_question() is None
+        assert session.flashcards() == []
+        result = session.ask("anything at all")
+        assert result.answered is False
+
+
+def test_single_sentence_material_still_builds_a_topic():
+    embedder = Embedder()
+    material = ingest.build_material(
+        ["Mitochondria produce ATP through oxidative phosphorylation in the inner membrane."], embedder)
+    assert len(material.sentences) == 1
+    assert len(material.topics) == 1

@@ -101,7 +101,7 @@ def _claim(sentence: str, max_chars: int = 150) -> str:
 
 def _usable(sentence: str) -> bool:
     words = sentence.split()
-    if not 8 <= len(words) <= 60:
+    if not 6 <= len(words) <= 60:
         return False
     if sentence.count("|") > 2 or len(re.findall(r"\d", sentence)) > 0.35 * len(sentence):
         return False
