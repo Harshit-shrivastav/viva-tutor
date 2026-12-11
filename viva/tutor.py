@@ -177,5 +177,26 @@ class Tutor:
         rest = [row["topic_id"] for row in rows if row["attempts"] > 0]
         return untried + rest
 
+    def flashcards(self, topic_ids=None) -> list:
+        """Question and answer cards, with the passage each answer comes from."""
+        rows = []
+        seen = set()
+        ids = topic_ids if topic_ids is not None else [t.id for t in self.material.topics]
+        for topic_id in ids:
+            for question in self.questions_for(topic_id):
+                key = question.prompt.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                sentence = self.material.sentence(question.ref_ids[0])
+                rows.append({
+                    "front": question.prompt,
+                    "back": sentence.text,
+                    "page": sentence.page,
+                    "topic": self.material.topic(topic_id).title,
+                    "kind": question.kind,
+                })
+        return rows
+
     def ask(self, query: str) -> AskResult:
         return marking.ask(query, self.material, self.emb, self.embedder, self.lang)

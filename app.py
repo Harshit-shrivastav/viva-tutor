@@ -233,6 +233,10 @@ def practice_page(session):
             st.metric("Best", max(scores))
         else:
             st.info("Your score appears here after your first answer.")
+        if len(attempts) >= 2:
+            st.caption("Your scores so far")
+            st.line_chart([{"answer": i + 1, "score": a.score} for i, a in enumerate(attempts)],
+                          x="answer", y="score", height=140)
         weak = [row for row in session.weakness() if row["attempts"]][:3]
         if weak:
             st.markdown("**Weakest right now**")
@@ -303,6 +307,21 @@ def sources_page(session):
                 st.video(clip)
             for sid in topic.sentence_ids[:12]:
                 st.markdown(f"- {material.sentence(sid).text}")
+    cards = session.flashcards()
+    if cards:
+        import csv
+        import io
+
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["front", "back", "topic", "page", "kind"])
+        for card in cards:
+            writer.writerow([card["front"], f"{card['back']} (page {card['page']})", card["topic"],
+                             card["page"], card["kind"]])
+        st.download_button("Download these as flashcards (CSV, opens in Anki)",
+                           data=buffer.getvalue().encode("utf-8"),
+                           file_name="viva-flashcards.csv", mime="text/csv")
+        st.caption(f"{len(cards)} cards, each answer carrying the sentence and page it came from.")
     if st.button("Delete my material"):
         _reset()
         st.rerun()
