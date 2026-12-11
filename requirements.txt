@@ -1,0 +1,6 @@
+streamlit>=1.40
+numpy>=1.26
+pypdf>=4.2
+onnxruntime>=1.18
+tokenizers>=0.15
+requests>=2.31

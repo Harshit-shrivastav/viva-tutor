@@ -1,0 +1,33 @@
+Photosynthesis: How Plants Turn Light Into Food
+
+1. Why photosynthesis matters
+
+Photosynthesis is the process by which plants, algae and some bacteria convert light energy into chemical energy stored in sugar. Almost every food chain on Earth starts with it, and the oxygen in the atmosphere is a by-product of the same reaction. A plant that cannot photosynthesise cannot grow, because it has no other way to make its own food.
+
+2. Where it happens: the chloroplast
+
+Photosynthesis takes place inside the chloroplast, an organelle found mainly in the cells of leaves. The chloroplast has an outer and an inner membrane, and inside it sits a third membrane system called the thylakoid. Thylakoids are stacked into piles called grana, and the fluid around them is the stroma. The thylakoid membrane holds chlorophyll, the green pigment that absorbs light, and the protein complexes that move electrons. The stroma holds the enzymes that build sugar.
+
+Chlorophyll absorbs red and blue light strongly and reflects green light, which is why leaves look green to us. Because green light is mostly reflected rather than absorbed, it is the least useful colour for photosynthesis.
+
+3. The light reactions
+
+The light reactions happen in the thylakoid membrane and need light directly. When chlorophyll absorbs a photon, it releases an excited electron. That electron travels along an electron transport chain, and the energy released as it moves is used to pump protons from the stroma into the thylakoid space. The build-up of protons creates a gradient, and the protons flow back through an enzyme called ATP synthase. The flow drives the production of ATP, the cell's short-term energy currency.
+
+The electron that chlorophyll loses is replaced by splitting water, a reaction called photolysis. Water is split into electrons, protons and oxygen, so oxygen is released as a waste product. The light reactions also produce NADPH, a carrier that delivers high-energy electrons to the next stage.
+
+4. The Calvin cycle
+
+The Calvin cycle happens in the stroma and does not need light directly, which is why it is sometimes called the dark reactions. It uses the ATP and NADPH made in the light reactions to fix carbon dioxide into sugar. The enzyme rubisco attaches carbon dioxide to a five-carbon sugar called RuBP, and the resulting unstable six-carbon compound immediately splits into two three-carbon molecules. These molecules are reduced using ATP and NADPH to form glyceraldehyde-3-phosphate, and most of it is recycled to rebuild RuBP while a small fraction leaves the cycle to become glucose.
+
+Rubisco is thought to be the most abundant enzyme on Earth, but it is also slow, so a plant needs a large amount of it to fix enough carbon. If rubisco were removed, the Calvin cycle would stop at the first step and no sugar would be made, even in bright light.
+
+5. Limiting factors
+
+The rate of photosynthesis depends on light intensity, carbon dioxide concentration and temperature. At low light, increasing light intensity increases the rate, because more photons reach the photosystems. Above a certain intensity the rate levels off, because the light reactions can no longer keep up with the capacity of the Calvin cycle. Raising carbon dioxide has a similar effect: it increases the rate until another factor becomes limiting. Temperature affects the rate because the Calvin cycle depends on enzymes, and enzymes lose shape and activity above their optimum temperature.
+
+If a plant is kept in bright light but with no carbon dioxide, the light reactions still run and still produce ATP and NADPH, but sugar production stops. The plant may even suffer damage, because the electron carriers stay full and the excess energy has nowhere to go.
+
+6. Common mistakes to avoid
+
+A frequent mistake is to say that plants take in oxygen and release carbon dioxide only at night. In fact plants respire all the time, day and night, and photosynthesis usually outweighs respiration during the day. Another mistake is to describe the Calvin cycle as happening in the thylakoid membrane; it happens in the stroma. Students also often say that chlorophyll absorbs green light, when in fact it reflects most of it. Finally, the oxygen released by a plant comes from water, not from carbon dioxide, which is a point that is easy to mix up when writing the overall equation.
