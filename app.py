@@ -131,7 +131,7 @@ def sidebar():
                 _reset()
                 st.rerun()
         st.divider()
-        st.link_button("Watch the 67 second demo",
+        st.link_button("Watch the 63 second demo",
                        "https://cdn.jsdelivr.net/gh/Harshit-shrivastav/viva-tutor@main/static/viva-demo.mp4",
                        use_container_width=True)
         st.caption(_model_badge())
