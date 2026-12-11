@@ -10,6 +10,13 @@ import streamlit as st
 from viva import embed, ingest, llm, tutor
 from viva.questions import KINDS
 
+CLIP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "clips")
+CLIP_TOPICS = [
+    ("light-reactions", ("light reaction", "light reactions")),
+    ("calvin-cycle", ("calvin", "dark reaction")),
+    ("chloroplast", ("chloroplast", "where it happens")),
+]
+
 SAMPLE_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample", "photosynthesis-notes.txt")
 SAMPLE_PDF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample", "photosynthesis-notes.pdf")
 
@@ -28,6 +35,19 @@ st.set_page_config(page_title="Viva", page_icon="📖", layout="wide")
 @st.cache_resource(show_spinner=False)
 def get_embedder():
     return embed.Embedder()
+
+
+def clip_for(topic_title: str):
+    """A pre-rendered explainer for this topic, or None. Never raises."""
+    try:
+        low = (topic_title or "").lower()
+        for name, keys in CLIP_TOPICS:
+            if any(key in low for key in keys):
+                path = os.path.join(CLIP_DIR, name + ".mp4")
+                return path if os.path.exists(path) else None
+    except Exception:
+        return None
+    return None
 
 
 def _model_badge() -> str:
@@ -163,6 +183,10 @@ def render_question(session, key_prefix: str = "main"):
                 f"<span style='color:#888;font-size:0.85rem'>{topic.title} · page {topic.page} · "
                 f"{'model' if question.source == 'model' else 'template'} question</span>", unsafe_allow_html=True)
     st.markdown(f"### {question.prompt}")
+    clip = clip_for(topic.title)
+    if clip:
+        with st.expander("Watch a 20 second explainer for this topic", expanded=False):
+            st.video(clip)
     answer = st.text_area("Your answer", key=f"{key_prefix}-answer-{question.id}", height=130,
                           placeholder="Write it in your own words, a couple of sentences is enough.")
     col1, col2 = st.columns([1, 4])
@@ -257,6 +281,9 @@ def sources_page(session):
     st.caption(f"{len(material.topics)} topics, {len(material.sentences)} passages, source: {material.source}")
     for topic in material.topics:
         with st.expander(f"{topic.title} · page {topic.page} · {len(topic.sentence_ids)} passages"):
+            clip = clip_for(topic.title)
+            if clip:
+                st.video(clip)
             for sid in topic.sentence_ids[:12]:
                 st.markdown(f"- {material.sentence(sid).text}")
     if st.button("Delete my material"):

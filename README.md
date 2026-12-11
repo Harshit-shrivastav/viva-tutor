@@ -48,6 +48,16 @@ Two layers, and the second one is optional by design.
 4. Go to **Ask your material** and ask something outside the document, for example "what is the capital of France". Viva refuses and shows the closest passage instead.
 5. Switch the language to Hindi and ask another question.
 
+## Explainer clips
+
+Three topics in the sample document have a short animated explainer: the light reactions, the Calvin cycle, and the chloroplast. Each is 22 to 24 seconds, 1280x720, under 300 KB, and plays inside the app next to the questions for that topic. A topic without a clip simply shows the text view, so a missing clip can never break a session.
+
+They are pre-rendered and committed rather than drawn on request, because Manim cannot run here: `manimpango` needs the pangocairo development headers, which are not installed on this machine and cannot be installed on Streamlit Community Cloud either, and a per-request render would be too slow to sit in front of a question. The clips are drawn frame by frame with Pillow and piped into ffmpeg, using the app's own palette, and they are regenerated with:
+
+```bash
+python tools/render_clips.py
+```
+
 ## Run it locally
 
 ```bash
