@@ -131,6 +131,7 @@ def sidebar():
                 _reset()
                 st.rerun()
         st.divider()
+        st.link_button("Watch the 67 second demo", "app/static/viva-demo.mp4", use_container_width=True)
         st.caption(_model_badge())
         if lang == "hi" and not llm.status()["on"]:
             st.caption("Hindi questions are template-built while the model layer is off, so key terms stay in the material's language.")
