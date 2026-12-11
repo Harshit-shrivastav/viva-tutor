@@ -149,7 +149,8 @@ def template_questions(material: Material, topic_id: int, count: int, lang: str 
                     kind = alt
                     break
         if kind == "spot" and other_terms:
-            wrong = rng.choice(other_terms)
+            options = [w for w in other_terms if w.lower() not in sentence.text.lower() and w.lower() != term.lower()]
+            wrong = rng.choice(options) if options else term
             if wrong.lower() == term.lower():
                 kind = "explain"
             else:
@@ -176,11 +177,14 @@ def template_questions(material: Material, topic_id: int, count: int, lang: str 
         kinds_used[kind] = kinds_used.get(kind, 0) + 1
     if questions and not any(q.kind == "spot" for q in questions) and other_terms:
         target = questions[-1]
-        wrong = rng.choice(other_terms)
         source_text = material.sentence(target.ref_ids[0]).text
+        options = [w for w in other_terms if w.lower() not in source_text.lower()]
+        if not options:
+            return questions
+        wrong = rng.choice(options)
         correct = target.terms[0] if target.terms else ""
-        if correct and wrong.lower() != correct.lower():
-            statement = re.sub(re.escape(correct), wrong, source_text, count=1)
+        statement = re.sub(re.escape(correct), wrong, source_text, count=1) if correct else source_text
+        if correct and wrong.lower() != correct.lower() and statement != source_text:
             target.kind = "spot"
             target.prompt = templates["spot"].format(statement=statement)
             target.wrong_term = wrong
