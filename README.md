@@ -6,6 +6,14 @@ Live app: **https://viva-tutor.streamlit.app/**
 
 Viva takes a PDF, a page of pasted notes or a web page, finds the topics inside it, and quizzes the learner on those topics only. Answers are marked against the exact passage they came from, with a score, what was right, what was missing, and the page to re-read. Every answer updates a weak-topics view, and "practise my weak topics" brings the weakest topics back first.
 
+![Practice view](docs/practice.png)
+
+*A question from the material, the learner's answer, the score, what was covered and missed, and the passage with its page.*
+
+![Weak topics](docs/weak-topics.png)
+
+*Weakness per topic after a few answers, with when each topic is due to come back.*
+
 ## What the learner sees
 
 1. **Topics**: the document's own headings, or topics clustered from the text when a PDF has no structure.
