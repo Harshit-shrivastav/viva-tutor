@@ -148,13 +148,19 @@ def landing():
     col1, col2, col3 = st.columns(3)
     col1.markdown("**1. Add your material**\n\nA PDF, pasted notes or a web page.")
     col2.markdown("**2. Answer questions**\n\nExplain, reason, spot the mistake, say what would happen if.")
-    col3.markdown("**3. See what you missed**\n\nA score, the missing points, and the page it came from.")
+    col3.markdown("**3. Come back to what is weak**\n\nA score, the missing points, the page it came from, "
+                  "and a schedule for when each topic returns.")
     st.info("Start with **Sample notes** in the sidebar to see it work on photosynthesis notes, or upload your own PDF.")
     with st.expander("How it works, and what it will not do"):
         st.markdown(
             "- Every question is generated from passages in your material and carries the passage it came from.\n"
             "- Marking compares your answer with the relevant passages and the key terms they contain; the model "
             "layer, when it is on, only ever sees those passages.\n"
+            "- Questions get harder on topics you are scoring well on, and easier on topics you are struggling with.\n"
+            "- A topic you score well on comes back in three days, a weak one in twenty minutes, and the weak-topics "
+            "view shows what is due.\n"
+            "- Topics that have a short animated explainer show it next to the question; the rest show the passage.\n"
+            "- Every question can be downloaded as a flashcard for Anki, with the sentence and page on the back.\n"
             "- If you ask something your material does not cover, it says so instead of answering from general knowledge.\n"
             "- The outlier here is honesty over fluency: a wrong answer gets the passage that shows the right one."
         )
