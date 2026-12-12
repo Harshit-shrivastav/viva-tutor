@@ -4,6 +4,8 @@
 
 Live app: **https://viva-tutor.streamlit.app/**
 
+Demo video (62 seconds): **https://cdn.jsdelivr.net/gh/Harshit-shrivastav/viva-tutor@main/static/viva-demo.mp4**
+
 Viva takes a PDF, a page of pasted notes or a web page, finds the topics inside it, and quizzes the learner on those topics only. Answers are marked against the exact passage they came from, with a score, what was right, what was missing, and the page to re-read. Every answer updates a weak-topics view, and "practise my weak topics" brings the weakest topics back first.
 
 ![Practice view](docs/practice.png)
@@ -118,3 +120,7 @@ The rules allow AI coding assistants if the use is disclosed. This project was w
 - The out-of-scope threshold is tuned for study material of a few pages; a very short document makes retrieval noisier.
 - Hindi output depends on the model layer. With it off, Hindi templates are used and key terms stay in the document's language.
 - Scanned PDFs with no text layer are rejected rather than OCR'd.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
