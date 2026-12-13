@@ -50,6 +50,12 @@ Two layers, and the second one is optional by design.
 - a document with no headings still gets topics, from clustering;
 - a document Viva cannot read at all says so instead of inventing a tutor.
 
+## Before you click
+
+The app is hosted on Streamlit Community Cloud, which puts idle apps to sleep. If the link
+shows a "Zzz, this app has gone to sleep" page, press **Yes, get this app back up!** and it
+starts in about a minute. That is the host, not the app.
+
 ## Try it (what the judges will do)
 
 1. Open the live link, leave **Sample notes** selected and press **Build my tutor**. The sample is `sample/photosynthesis-notes.pdf`.
