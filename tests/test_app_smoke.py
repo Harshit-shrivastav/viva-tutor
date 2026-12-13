@@ -50,3 +50,35 @@ def test_a_page_that_cannot_be_fetched_gets_a_message_not_a_traceback():
     assert not at.exception
     messages = " ".join(error.value for error in at.error)
     assert "could not be fetched" in messages
+
+
+def _built_session():
+    at = run()
+    at.radio[0].set_value("Sample notes").run()
+    next(button for button in at.button if button.label == "Build my tutor").click().run()
+    return at
+
+
+def test_practise_what_is_due_moves_to_practice_when_topics_are_due():
+    at = _built_session()
+    at.radio(key="page").set_value("Weak topics").run()
+    next(button for button in at.button if button.label == "Practise what is due").click().run()
+    assert not at.exception
+    assert at.radio(key="page").value == "Practice"
+
+
+def test_practise_what_is_due_says_so_when_nothing_is_due():
+    import time as _time
+
+    from viva import tutor as _tutor
+
+    at = _built_session()
+    session = at.session_state["tutor"]
+    for topic in session.material.topics:
+        session.attempts.append(_tutor.Attempt(question_id=f"q{topic.id}", topic_id=topic.id,
+                                               score=95, at=_time.time(), kind="explain"))
+    at.run()
+    at.radio(key="page").set_value("Weak topics").run()
+    next(button for button in at.button if button.label == "Practise what is due").click().run()
+    assert not at.exception
+    assert any("Nothing is due yet" in info.value for info in at.info)

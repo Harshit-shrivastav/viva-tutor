@@ -275,6 +275,24 @@ def practice_page(session):
                 st.markdown(f"- {row['topic']} ({row['average']}/100)")
 
 
+def _practise(session, topic_ids):
+    """Queue these topics and move to Practice. Runs as a widget callback.
+
+    Setting the page here rather than inside the page body matters: the View radio with
+    key "page" is already instantiated by the time the buttons are drawn, and Streamlit
+    refuses that write from the script body.
+    """
+    if not topic_ids:
+        st.session_state["due_empty"] = True
+        return
+    st.session_state["due_empty"] = False
+    for topic_id in topic_ids:
+        session.queue_topic(topic_id, count=2)
+    st.session_state["current_q"] = None
+    st.session_state["last_grade"] = None
+    st.session_state["page"] = "Practice"
+
+
 def weak_page(session):
     st.subheader("Weak topics")
     rows = session.weakness()
@@ -292,20 +310,19 @@ def weak_page(session):
     st.caption("Spaced repetition: a topic you score well on comes back in three days, a middling one tomorrow, "
                "a weak one in twenty minutes. Scheduling lasts for this session.")
     col_a, col_b = st.columns(2)
-    if col_a.button("Practise my weak topics", type="primary"):
-        for row in rows[:3]:
-            session.queue_topic(row["topic_id"], count=2)
-        st.session_state["current_q"] = None
-        st.session_state["last_grade"] = None
-        st.session_state["page"] = "Practice"
-        st.rerun()
-    if col_b.button("Practise what is due"):
-        for row in [r for r in rows if r["due_now"]][:3]:
-            session.queue_topic(row["topic_id"], count=2)
-        st.session_state["current_q"] = None
-        st.session_state["last_grade"] = None
-        st.session_state["page"] = "Practice"
-        st.rerun()
+    due = [row for row in rows if row["due_now"]]
+    col_a.button("Practise my weak topics", type="primary", on_click=_practise,
+                 args=(session, [row["topic_id"] for row in rows[:3]]))
+    col_b.button("Practise what is due", on_click=_practise,
+                 args=(session, [row["topic_id"] for row in due[:3]]))
+    if st.session_state.get("due_empty"):
+        soonest = min((row for row in rows if row["attempts"]),
+                      key=lambda row: row["due_in_hours"], default=None)
+        if soonest:
+            st.info(f"Nothing is due yet. **{soonest['topic']}** comes back in about "
+                    f"{soonest['due_in_hours']:.0f} hours. Use **Practise my weak topics** to work on it now.")
+        else:
+            st.info("Nothing is due yet. Answer a few questions and topics will start coming back on a schedule.")
 
 
 def ask_page(session):
