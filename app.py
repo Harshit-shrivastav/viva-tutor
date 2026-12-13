@@ -78,6 +78,14 @@ def _build(kind: str, payload, lang: str):
         source = "pasted text"
     material = ingest.build_material(pages, embedder, title=title, source=source)
     if not material.sentences:
+        if kind == "pdf" and ingest.looks_scanned(pages):
+            st.session_state["build_error"] = (
+                "That PDF has almost no selectable text, which usually means it is a scan or a photo "
+                "of notes. Viva reads text, not images: paste the text, or upload a PDF exported from "
+                "the document itself.")
+        else:
+            st.session_state["build_error"] = (
+                "I could not read any text from that. Try a text-based PDF or paste the text.")
         return None
     material.lang = ingest.detect_language(" ".join(s.text for s in material.sentences[:60]))
     session = tutor.Tutor(material, embedder, lang=lang)
@@ -120,7 +128,8 @@ def sidebar():
                 with st.spinner("Reading your material and finding topics..."):
                     session = _build(kind, payload, lang)
                 if session is None:
-                    st.error("I could not read any text from that. Try a text-based PDF or paste the text.")
+                    st.error(st.session_state.get("build_error")
+                             or "I could not read any text from that. Try a text-based PDF or paste the text.")
             elif kind == "sample":
                 with st.spinner("Reading the sample notes..."):
                     _build("sample", None, lang)

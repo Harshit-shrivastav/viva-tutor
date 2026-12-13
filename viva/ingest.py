@@ -90,6 +90,26 @@ def _drop_running_lines(pages):
     return cleaned
 
 
+SCANNED_CHARS_PER_PAGE = 300
+
+
+def text_yield(pages) -> int:
+    """How much actual text came out of the pages, ignoring whitespace."""
+    return sum(len(re.sub(r"\s+", "", page or "")) for page in pages)
+
+
+def looks_scanned(pages) -> bool:
+    """True when a PDF gave back almost no text, which in practice means a scan or photos.
+
+    A page of real text yields a couple of thousand characters; a scanned page yields a
+    handful, or none at all.
+    """
+    pages = [page for page in pages if page is not None]
+    if not pages:
+        return False
+    return text_yield(pages) < SCANNED_CHARS_PER_PAGE * len(pages)
+
+
 def extract_pdf(data: bytes):
     from pypdf import PdfReader
 

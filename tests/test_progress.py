@@ -107,3 +107,15 @@ def test_a_question_inside_the_material_is_answered_from_it():
     assert result.answered is True
     assert result.quote
     assert result.page >= 1
+
+
+def test_a_pdf_that_gave_back_no_text_is_recognised_as_a_scan():
+    from viva import ingest
+
+    # What a scanned page actually extracts to: nothing, or a stray character.
+    assert ingest.looks_scanned(["", " "]) is True
+    assert ingest.looks_scanned(["\n\n1\n"]) is True
+    # A real text page yields thousands of characters and must not be mistaken for a scan.
+    real = ingest.extract_pdf(open(os.path.join(os.path.dirname(SAMPLE), "photosynthesis-notes.pdf"), "rb").read())[0]
+    assert ingest.text_yield(real) > 1000
+    assert ingest.looks_scanned(real) is False
