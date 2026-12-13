@@ -82,3 +82,11 @@ def test_practise_what_is_due_says_so_when_nothing_is_due():
     next(button for button in at.button if button.label == "Practise what is due").click().run()
     assert not at.exception
     assert any("Nothing is due yet" in info.value for info in at.info)
+
+
+def test_marking_a_blank_answer_warns_instead_of_scoring_zero():
+    at = _built_session()
+    next(button for button in at.button if button.label == "Mark my answer").click().run()
+    assert not at.exception
+    assert any("Write an answer first" in warning.value for warning in at.warning)
+    assert at.session_state["tutor"].attempts == []

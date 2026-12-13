@@ -227,9 +227,13 @@ def render_question(session, key_prefix: str = "main"):
                           placeholder="Write it in your own words, a couple of sentences is enough.")
     col1, col2 = st.columns([1, 4])
     if col1.button("Mark my answer", type="primary", key=f"{key_prefix}-mark-{question.id}"):
-        with st.spinner("Marking against your material..."):
-            grade = session.submit(question, answer)
-        st.session_state["last_grade"] = grade
+        if not answer.strip():
+            st.warning("Write an answer first. Even one sentence is enough to mark, and a blank one "
+                       "would only count against this topic.")
+        else:
+            with st.spinner("Marking against your material..."):
+                grade = session.submit(question, answer)
+            st.session_state["last_grade"] = grade
     if col2.button("Next question", key=f"{key_prefix}-next-{question.id}"):
         st.session_state["current_q"] = None
         st.session_state["last_grade"] = None
