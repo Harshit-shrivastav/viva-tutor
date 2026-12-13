@@ -64,6 +64,17 @@ starts in about a minute. That is the host, not the app.
 4. Go to **Ask your material** and ask something outside the document, for example "what is the capital of France". Viva refuses and shows the closest passage instead.
 5. Switch the language to Hindi and ask another question.
 
+## Where each requirement lives
+
+| What the problem statement asks for | Where it is | How to see it |
+| --- | --- | --- |
+| Take a PDF and plain text, and show the topics found in it | `viva/ingest.py` | Build from the sample, or upload a PDF, or paste text: the topic list shows each topic with its page and passage count |
+| Ask questions that test understanding, not recall | `viva/questions.py` | Reason-giving, explain-in-your-own-words, what-would-happen-if, definition and spot-the-mistake questions, each citing the passage it came from |
+| Mark a free-text answer with a score, what was right and missing, and a quote or page | `viva/marking.py` | Answer a question and press Mark my answer |
+| A weak-topics view that moves as the learner answers, plus practise my weak topics | `viva/tutor.py`, `weak_page` in `app.py` | Answer a few questions badly on purpose, then open Weak topics |
+| Say honestly when the material does not cover something | `ask()` in `viva/marking.py` | Ask your material, then ask something off-topic |
+| Let the learner choose the language of questions and feedback | the sidebar select, `lang` threaded through marking and questions | Switch to हिंदी and build again |
+
 ## Explainer clips
 
 Three topics in the sample document have a short animated explainer: the light reactions, the Calvin cycle, and the chloroplast. Each is 22 to 24 seconds, 1280x720, under 300 KB, and plays inside the app next to the questions for that topic. A topic without a clip simply shows the text view, so a missing clip can never break a session.
