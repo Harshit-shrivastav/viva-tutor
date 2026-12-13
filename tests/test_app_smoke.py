@@ -39,3 +39,14 @@ def test_the_sample_document_gets_from_click_to_a_question():
     assert "passages" in text
     assert "In your own words" in text
     assert at.text_area, "expected an answer box once a question is on screen"
+
+
+def test_a_page_that_cannot_be_fetched_gets_a_message_not_a_traceback():
+    at = run()
+    at.radio[0].set_value("Web page").run()
+    at.text_input[0].set_value("https://definitely-not-a-real-host.invalid/page").run()
+    build = next(button for button in at.button if button.label == "Build my tutor")
+    build.click().run()
+    assert not at.exception
+    messages = " ".join(error.value for error in at.error)
+    assert "could not be fetched" in messages

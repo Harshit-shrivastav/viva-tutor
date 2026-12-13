@@ -68,10 +68,22 @@ def _build(kind: str, payload, lang: str):
             pages, title = [open(SAMPLE_TEXT).read()], "Photosynthesis notes"
             source = "sample/photosynthesis-notes.txt"
     elif kind == "pdf":
-        pages, title = ingest.extract_pdf(payload)
+        try:
+            pages, title = ingest.extract_pdf(payload)
+        except Exception:
+            st.session_state["build_error"] = (
+                "That PDF could not be opened. It may be damaged or password-protected: export it "
+                "again, or paste the text instead.")
+            return None
         source = "uploaded PDF"
     elif kind == "url":
-        pages, title = [ingest.extract_url(payload)], payload
+        try:
+            pages, title = [ingest.extract_url(payload)], payload
+        except Exception:
+            st.session_state["build_error"] = (
+                "That page could not be fetched. The site may have refused the request or timed out: "
+                "paste the text instead, or try another link.")
+            return None
         source = payload
     else:
         pages, title = [payload], "Pasted notes"
